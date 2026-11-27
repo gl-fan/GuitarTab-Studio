@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GuitarTab Studio — AI 自动音频/视频吉他扒谱工作室</title>
+  <link rel="stylesheet" href="/static/styles.css?v=2" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <rect x="2" y="4" width="24" height="20" rx="4" stroke="currentColor" stroke-width="2"/>
+            <line x1="2" y1="9" x2="26" y2="9" stroke="currentColor" stroke-width="1.4" opacity="0.6"/>
+            <line x1="2" y1="14" x2="26" y2="14" stroke="currentColor" stroke-width="1.4" opacity="0.6"/>
+            <line x1="2" y1="19" x2="26" y2="19" stroke="currentColor" stroke-width="1.4" opacity="0.6"/>
+            <circle cx="9" cy="14" r="3" fill="#f59e0b"/>
+            <circle cx="18" cy="9" r="3" fill="#38bdf8"/>
+          </svg>
+        </div>
+        <div>
+          <h1>GuitarTab Studio</h1>
+          <span class="subtitle">AI 音视频吉他自动扒谱 · 六线谱 &amp; 和弦工作室</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="gpuBadge" class="status-pill">检测硬件中...</div>
+        <button id="btnHistory" class="btn btn-ghost">历史记录 (<span id="historyCount">0</span>)</button>
+        <button id="btnNewTask" class="btn btn-primary">+ 新建扒谱</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Upload & Options Panel -->
+      <section id="uploadSection" class="card upload-card">
+        <div class="upload-grid">
+          <div class="source-column">
+            <div class="source-tabs" id="sourceTabs">
+              <button type="button" class="source-tab active" data-source="file">📁 本地音视频文件</button>
+              <button type="button" class="source-tab" data-source="url">🔗 在线视频 / 音频链接</button>
+            </div>
+
+            <div id="dropZone" class="drop-zone">
+              <input id="fileInput" type="file" accept=".mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.mp4,.mkv,.mov,.webm,.avi" hidden />
+              <div class="drop-icon">🎸</div>
+              <h2>拖放音频或视频文件到这里</h2>
+              <p class="muted">支持 MP3 / WAV / FLAC / M4A 以及 MP4 / MKV / MOV / WebM 视频自动提取音轨</p>
+              <button id="btnBrowse" type="button" class="btn btn-secondary">选择本地文件</button>
+              <div id="selectedFileBadge" class="file-badge hidden"></div>
+            </div>
+
+            <div id="urlZone" class="url-zone hidden">
+              <div class="drop-icon">🌐</div>
+              <h2>粘贴 B站 / YouTube / 在线音视频链接</h2>
+              <p class="muted">自动解析并下载音视频，直接进入 GPU 分轨与吉他六线谱生成</p>
+              <input
+                id="urlInput"
+                type="url"
+                class="url-input"
+                placeholder="例如: https://www.bilibili.com/video/BV... 或 https://www.youtube.com/watch?v=..."
+              />
+              <label class="checkbox-label url-video-opt">
+                <input id="optDownloadVideo" type="checkbox" checked />
+                <span>同时保留视频画面（≤720p，可在工作室对照原视频指法）</span>
+              </label>
+              <div class="url-platforms muted">支持平台：Bilibili · YouTube · SoundCloud · Vimeo · 直链 MP3/MP4 等</div>
+            </div>
+          </div>
+
+          <div class="config-panel">
+            <h3>扒谱参数设置</h3>
+
+            <div class="field">
+              <label>输入音频类型</label>
+              <div class="segmented" id="modeSegment">
+                <button type="button" class="seg-btn active" data-mode="full_mix">
+                  完整歌曲 / 乐队
+                  <small>AI 6轨分离纯吉他</small>
+                </button>
+                <button type="button" class="seg-btn" data-mode="guitar_only">
+                  纯吉他独奏
+                  <small>跳过分轨 · 更快更细腻</small>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="optTuning">吉他调弦</label>
+                <select id="optTuning">
+                  <option value="standard">标准调弦 (E A D G B E)</option>
+                  <option value="drop_d">Drop D (D A D G B E)</option>
+                  <option value="half_step_down">降半音 (Eb Ab Db Gb Bb Eb)</option>
+                  <option value="dadgad">DADGAD (指弹常用)</option>
+                  <option value="open_g">Open G (D G D G B D)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="optTimeSig">拍号</label>
+                <select id="optTimeSig">
+                  <option value="4/4" selected>4/4 拍</option>
+                  <option value="3/4">3/4 拍</option>
+                  <option value="6/8">6/8 拍</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="optCapo">变调夹 (Capo)</label>
+                <select id="optCapo">
+                  <option value="-1" selected>智能自动推荐（最易按法）</option>
+                  <option value="0">不使用 (Capo 0)</option>
+                  <option value="1">第 1 品</option>
+                  <option value="2">第 2 品</option>
+                  <option value="3">第 3 品</option>
+                  <option value="4">第 4 品</option>
+                  <option value="5">第 5 品</option>
+                  <option value="6">第 6 品</option>
+                  <option value="7">第 7 品</option>
+                </select>
+              </div>
+              <div class="field checkbox-field">
+                <label class="checkbox-label">
+                  <input id="optSimplify" type="checkbox" />
+                  <span>简化谱面（过滤碎音）</span>
+                </label>
+              </div>
+            </div>
+
+            <button id="btnStartTranscribe" class="btn btn-primary btn-lg" disabled>
+              开始 AI 自动扒谱
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Progress Panel -->
+      <section id="progressSection" class="card progress-card hidden">
+        <div class="progress-header">
+          <div>
+            <h2 id="progressTitle">正在扒谱...</h2>
+            <p id="progressMessage" class="muted">准备中...</p>
+          </div>
+          <div id="progressPercent" class="progress-pct">0%</div>
+        </div>
+
+        <div class="progress-bar-track">
+          <div id="progressBarFill" class="progress-bar-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="stage-stepper" id="stageStepper">
+          <div class="step hidden" id="stepDownload" data-stage="download"><span class="dot">0</span>下载在线媒体</div>
+          <div class="step" data-stage="extract"><span class="dot">1</span>提取音视频</div>
+          <div class="step" data-stage="separate"><span class="dot">2</span>GPU 分离吉他轨</div>
+          <div class="step" data-stage="chords"><span class="dot">3</span>节拍与和弦识别</div>
+          <div class="step" data-stage="transcribe"><span class="dot">4</span>AI 多音转谱</div>
+          <div class="step" data-stage="tab_solve"><span class="dot">5</span>DP 指法优化</div>
+        </div>
+
+        <div id="progressError" class="error-box hidden"></div>
+      </section>
+
+      <!-- Studio Workspace -->
+      <section id="workspaceSection" class="workspace hidden">
+        <!-- Song Info + Export Bar -->
+        <div class="card song-header-card">
+          <div class="song-meta">
+            <h2 id="songTitle">-</h2>
+            <div class="meta-chips">
+              <span class="chip" id="metaBpm">120 BPM</span>
+              <span class="chip" id="metaTimeSig">4/4</span>
+              <span class="chip" id="metaTuning">EADGBE</span>
+              <span class="chip chip-accent" id="metaCapo">Capo 0</span>
+              <span class="chip" id="metaStats">0 音符 · 0 和弦</span>
+            </div>
+          </div>
+
+          <div class="export-group">
+            <button id="btnExportMusicXML" class="btn btn-primary">导出 MusicXML (Guitar Pro)</button>
+            <button id="btnExportMidi" class="btn btn-secondary">导出 MIDI</button>
+            <button id="btnExportAscii" class="btn btn-secondary">导出 ASCII 谱</button>
+          </div>
+        </div>
+
+        <!-- Media Player + Video + Stem Mixer -->
+        <div class="card player-card">
+          <div class="player-top-layout">
+            <div id="videoContainer" class="video-container hidden">
+              <video id="videoPlayer" playsinline muted></video>
+              <span class="video-tag">原视频同步对照</span>
+            </div>
+
+            <div class="transport-area">
+              <div class="transport-controls">
+                <button id="btnPlayPause" class="btn-play" title="播放 / 暂停 (空格键)">▶</button>
+                <button id="btnRestart" class="btn btn-ghost btn-sm" title="回到开头">⏮</button>
+
+                <div class="time-display">
+                  <span id="timeCurrent">00:00</span>
+                  <span class="muted">/</span>
+                  <span id="timeTotal">00:00</span>
+                </div>
+
+                <div class="speed-group" title="练琴变速">
+                  <label>速度</label>
+                  <select id="playbackSpeed">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.7">0.7x</option>
+                    <option value="0.85">0.85x</option>
+                    <option value="1" selected>1.0x</option>
+                    <option value="1.15">1.15x</option>
+                    <option value="1.25">1.25x</option>
+                  </select>
+                </div>
+
+                <div class="ab-group">
+                  <button id="btnLoopA" class="btn btn-ghost btn-sm">设 A 点</button>
+                  <button id="btnLoopB" class="btn btn-ghost btn-sm">设 B 点</button>
+                  <button id="btnLoopClear" class="btn btn-ghost btn-sm hidden">清除循环</button>
+                  <span id="loopInfo" class="loop-badge hidden"></span>
+                </div>
+
+                <label class="checkbox-label auto-scroll-toggle">
+                  <input id="chkAutoScroll" type="checkbox" checked />
+                  <span>跟随滚动</span>
+                </label>
+              </div>
+
+              <!-- Scrubber -->
+              <div class="scrubber-wrap">
+                <input id="seekSlider" type="range" min="0" max="100" step="0.01" value="0" />
+                <div id="currentChordLive" class="live-chord-pill">当前和弦: —</div>
+              </div>
+
+              <!-- Stem Mixer -->
+              <div class="mixer-row">
+                <div class="stem-channel" id="chOriginal">
+                  <button type="button" class="stem-toggle" data-stem="original">原曲</button>
+                  <input type="range" class="stem-vol" data-stem="original" min="0" max="1" step="0.02" value="0.75" />
+                </div>
+                <div class="stem-channel" id="chGuitar">
+                  <button type="button" class="stem-toggle active" data-stem="guitar">AI 纯吉他</button>
+                  <input type="range" class="stem-vol" data-stem="guitar" min="0" max="1" step="0.02" value="0.95" />
+                </div>
+                <div class="stem-channel" id="chBacking">
+                  <button type="button" class="stem-toggle" data-stem="backing">伴奏 (去吉他)</button>
+                  <input type="range" class="stem-vol" data-stem="backing" min="0" max="1" step="0.02" value="0.0" />
+                </div>
+                <div class="stem-channel" id="chSynth">
+                  <button type="button" class="stem-toggle active" data-stem="synth">吉他谱合成试听</button>
+                  <input type="range" class="stem-vol" data-stem="synth" min="0" max="1" step="0.02" value="0.45" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Fingering Recalculation Bar -->
+        <div class="card controls-card">
+          <div class="recalc-bar">
+            <div class="recalc-group">
+              <label>推荐变调夹:</label>
+              <div id="capoRecs" class="capo-recs"></div>
+            </div>
+
+            <div class="recalc-inputs">
+              <label>
+                调弦
+                <select id="liveTuning">
+                  <option value="standard">标准 EADGBE</option>
+                  <option value="drop_d">Drop D</option>
+                  <option value="half_step_down">降半音 Eb</option>
+                  <option value="dadgad">DADGAD</option>
+                  <option value="open_g">Open G</option>
+                </select>
+              </label>
+
+              <label>
+                Capo
+                <select id="liveCapo">
+                  <option value="0">0 品</option>
+                  <option value="1">1 品</option>
+                  <option value="2">2 品</option>
+                  <option value="3">3 品</option>
+                  <option value="4">4 品</option>
+                  <option value="5">5 品</option>
+                  <option value="6">6 品</option>
+                  <option value="7">7 品</option>
+                </select>
+              </label>
+
+              <label class="slider-label">
+                过滤阈值 <span id="threshVal">0.32</span>
+                <input id="liveThreshold" type="range" min="0.12" max="0.75" step="0.02" value="0.32" />
+              </label>
+
+              <label class="checkbox-label">
+                <input id="liveSimplify" type="checkbox" />
+                <span>简化指法</span>
+              </label>
+
+              <button id="btnRecalc" class="btn btn-secondary btn-sm">应用重算</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chord Diagrams Shelf -->
+        <div class="card chord-shelf-card">
+          <div class="section-header">
+            <h3>本曲和弦指法图 <small class="muted">（点击任意和弦卡片可试听扫弦）</small></h3>
+            <div class="view-tabs" id="viewTabs">
+              <button class="tab-btn active" data-view="tab">六线谱 + 和弦</button>
+              <button class="tab-btn" data-view="chords">弹唱和弦谱</button>
+              <button class="tab-btn" data-view="ascii">ASCII 文本谱</button>
+            </div>
+          </div>
+          <div id="chordShelf" class="chord-shelf"></div>
+        </div>
+
+        <!-- Main Tab / Chord / ASCII Viewport -->
+        <div class="card score-card">
+          <div id="tabView" class="score-view">
+            <div class="score-hint muted">点击任意小节或音符即可跳转播放；红色游标与音符随播放实时高亮。</div>
+            <div id="tabContainer" class="tab-container"></div>
+          </div>
+
+          <div id="chordsView" class="score-view hidden">
+            <div id="chordChartGrid" class="chord-chart-grid"></div>
+          </div>
+
+          <div id="asciiView" class="score-view hidden">
+            <div class="ascii-actions">
+              <button id="btnCopyAscii" class="btn btn-secondary btn-sm">复制全部 ASCII 谱</button>
+            </div>
+            <pre id="asciiPre" class="ascii-pre"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- History Drawer -->
+  <div id="historyOverlay" class="drawer-overlay hidden">
+    <aside class="drawer">
+      <div class="drawer-header">
+        <h3>历史扒谱记录</h3>
+        <button id="btnCloseHistory" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </aside>
+  </div>
+
+  <script type="module" src="/static/js/app.js?v=2"></script>
+</body>
+</html>
